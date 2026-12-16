@@ -15,6 +15,10 @@ const jwt = require("jsonwebtoken")
 const db = require("../config/db")
 const config = require("../config")
 const { customer, order, product } = require("../models")
+const {
+    normalizeOrderStatus,
+    getOrderStatusLabel,
+} = require("../validators/admin.validator")
 
 const CART_COOKIE = "ecom_cart"
 const ORDER_ACCESS_COOKIE = "ecom_order_access"
@@ -23,6 +27,11 @@ const ORDER_ACCESS_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000
 const MAX_CART_ITEMS = 50
 const MAX_ORDER_GROUPS = 20
+
+// The store only supports cash on delivery; mirrors the admin order view.
+const PAYMENT_METHOD = "Cash on Delivery"
+const PAYMENT_STATUS = "Unpaid"
+const toOrderNumber = (orderId) => `ORD-${String(orderId).padStart(6, "0")}`
 
 class ApiError extends Error {
     constructor(statusCode, message) {
@@ -627,6 +636,99 @@ const getOrder = async (id, accessGroups) => {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Customer order history (authenticated customer, scoped to their own orders)
+// ---------------------------------------------------------------------------
+
+// Match every row of the order that contains row `id` AND belongs to the
+// customer. The subquery also enforces ownership so a guessed order id from
+// another customer cannot be opened (OWASP API1: Broken Object Level Auth).
+const customerOrderGroupCondition = (customerId, id) =>
+    and(
+        eq(order.customer_id, customerId),
+        eq(
+            order.created_id,
+            sql`(select ${order.created_id} from ${order} where ${order.id} = ${id} and ${order.customer_id} = ${customerId})`,
+        ),
+    )
+
+const listCustomerOrders = async (customerId) => {
+    const rows = await db
+        .select({
+            orderId: sql`min(${order.id})`.mapWith(Number),
+            createdAt: order.created_id,
+            status: sql`min(${order.status})`,
+            itemCount: sql`sum(${order.qty})`.mapWith(Number),
+            total: sql`sum(${product.price} * ${order.qty})`.mapWith(Number),
+        })
+        .from(order)
+        .innerJoin(product, eq(order.product_id, product.id))
+        .where(eq(order.customer_id, customerId))
+        .groupBy(order.customer_id, order.created_id)
+        .orderBy(desc(order.created_id), desc(sql`min(${order.id})`))
+
+    return rows.map((row) => {
+        const status = normalizeOrderStatus(row.status)
+        return {
+            orderId: row.orderId,
+            orderNumber: toOrderNumber(row.orderId),
+            status,
+            statusLabel: getOrderStatusLabel(status),
+            createdAt: row.createdAt,
+            itemCount: row.itemCount,
+            total: row.total,
+            paymentMethod: PAYMENT_METHOD,
+            paymentStatus: PAYMENT_STATUS,
+        }
+    })
+}
+
+const getCustomerOrder = async (customerId, id) => {
+    const rows = await db
+        .select({
+            orderItemId: order.id,
+            status: order.status,
+            createdAt: order.created_id,
+            qty: order.qty,
+            productId: product.id,
+            name: product.name,
+            images: product.images,
+            price: product.price,
+        })
+        .from(order)
+        .innerJoin(product, eq(order.product_id, product.id))
+        .where(customerOrderGroupCondition(customerId, id))
+        .orderBy(asc(order.id))
+
+    if (!rows.length) {
+        throw new ApiError(404, "Order not found")
+    }
+
+    const items = rows.map((row) => ({
+        orderItemId: row.orderItemId,
+        productId: row.productId,
+        name: row.name,
+        images: row.images,
+        price: row.price,
+        qty: row.qty,
+        lineTotal: row.price * row.qty,
+    }))
+    const orderId = Math.min(...rows.map((row) => row.orderItemId))
+    const status = normalizeOrderStatus(rows[0].status)
+
+    return {
+        orderId,
+        orderNumber: toOrderNumber(orderId),
+        status,
+        statusLabel: getOrderStatusLabel(status),
+        createdAt: rows[0].createdAt,
+        items,
+        summary: buildSummary(items),
+        paymentMethod: PAYMENT_METHOD,
+        paymentStatus: PAYMENT_STATUS,
+    }
+}
+
 module.exports = {
     ApiError,
     readCartItems,
@@ -634,6 +736,8 @@ module.exports = {
     clearCart,
     readOrderAccessGroups,
     addOrderAccessGroup,
+    listCustomerOrders,
+    getCustomerOrder,
     getHome,
     getProducts,
     getProduct,

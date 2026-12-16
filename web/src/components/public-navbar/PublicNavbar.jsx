@@ -1,11 +1,10 @@
 import { useRef } from 'react'
 import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom'
+import { toast } from 'react-toastify'
 import clsx from 'clsx'
+import { useSelector } from 'react-redux'
 import { useGetCartQuery } from '../../redux/services/public.service'
-
-const links = [
-  { to: '/', label: 'Home', end: true },
-]
+import { useCustomerLogoutMutation } from '../../redux/services/auth.service'
 
 function PublicNavbar() {
   const { data } = useGetCartQuery()
@@ -14,11 +13,23 @@ function PublicNavbar() {
   const searchRef = useRef(null)
   const navigate = useNavigate()
   const itemCount = data?.result?.summary?.itemCount ?? 0
+  const user = useSelector((state) => state.customerAuth.user)
+  const [customerLogout] = useCustomerLogoutMutation()
 
   const handleSearch = (event) => {
     event.preventDefault()
     const value = (searchRef.current?.value ?? '').trim()
     navigate(value ? `/?search=${encodeURIComponent(value)}` : '/')
+  }
+
+  const handleCustomerLogout = async () => {
+    try {
+      await customerLogout().unwrap()
+      navigate('/customer/login')
+      toast.success('Logged out successfully')
+    } catch {
+      toast.error('Logout failed. Please try again.')
+    }
   }
 
   return (
@@ -63,19 +74,6 @@ function PublicNavbar() {
           </form>
 
           <ul className="navbar-nav ms-auto align-items-lg-center">
-            {links.map(({ to, label, end }) => (
-              <li className="nav-item" key={to}>
-                <NavLink
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    clsx('nav-link', isActive && 'active')
-                  }
-                >
-                  {label}
-                </NavLink>
-              </li>
-            ))}
             <li className="nav-item">
               <NavLink
                 to="/cart"
@@ -86,38 +84,57 @@ function PublicNavbar() {
                   )
                 }
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="9" cy="21" r="1" />
-                  <circle cx="20" cy="21" r="1" />
-                  <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                </svg>
                 Cart
                 <span className="badge rounded-pill text-bg-warning">
                   {itemCount}
                 </span>
               </NavLink>
             </li>
-            <li className="nav-item">
-              <NavLink
-                to="/login"
-                className={({ isActive }) =>
-                  clsx('nav-link', isActive && 'active')
-                }
-              >
-                Admin Login
-              </NavLink>
-            </li>
+
+            {user ? (
+              <>
+                <li className="nav-item">
+                  <NavLink
+                    to="/customer/orders"
+                    className={({ isActive }) =>
+                      clsx('nav-link', isActive && 'active')
+                    }
+                  >
+                    Orders
+                  </NavLink>
+                </li>
+                <li className="nav-item">
+                  <NavLink
+                    to="/customer/profile"
+                    className={({ isActive }) =>
+                      clsx('nav-link', isActive && 'active')
+                    }
+                  >
+                    Profile
+                  </NavLink>
+                </li>
+                <li className="nav-item">
+                  <button
+                    type="button"
+                    className="nav-link btn btn-link"
+                    onClick={handleCustomerLogout}
+                  >
+                    Logout
+                  </button>
+                </li>
+              </>
+            ) : (
+              <li className="nav-item">
+                <NavLink
+                  to="/customer/login"
+                  className={({ isActive }) =>
+                    clsx('nav-link', isActive && 'active')
+                  }
+                >
+                  Customer Login
+                </NavLink>
+              </li>
+            )}
           </ul>
         </div>
       </div>

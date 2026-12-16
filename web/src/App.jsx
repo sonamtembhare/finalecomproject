@@ -12,20 +12,35 @@ import AdminProduct from './pages/admin-product/AdminProduct';
 import AdminUser from './pages/admin-user/AdminUser';
 import AdminOrder from './pages/admin-order/AdminOrder';
 import AdminProtected from './components/admin-protected';
+import CustomerDashboard from './pages/customer/CustomerDashboard';
+import CustomerLogin from './pages/customer/CustomerLogin';
+import CustomerVerifyOtp from './pages/customer/CustomerVerifyOtp';
+import CustomerOrders from './pages/customer/CustomerOrders';
+import CustomerProfile from './pages/customer/CustomerProfile';
 
-const PublicLayout = () => (
-  <div className="public-shell">
-    <PublicNavbar />
-    <div className="flex-grow-1">
+function PublicLayout() {
+  return (
+    <div className="public-shell">
+      <PublicNavbar />
+      <div className="flex-grow-1">
+        <Outlet />
+      </div>
+      <PublicFooter />
+    </div>
+  );
+}
+
+function AdminLayout() {
+  return (
+    <div>
+      <AdminNavbar />
       <Outlet />
     </div>
-    <PublicFooter />
-  </div>
-)
+  );
+}
 
 const App = () => {
-  return <>
-
+  return (
     <BrowserRouter>
       <Routes>
         <Route path='/' element={<PublicLayout />}>
@@ -33,20 +48,36 @@ const App = () => {
           <Route path='products/:id' element={<ProductDetails />} />
           <Route path='cart' element={<Cart />} />
           <Route path='order' element={<Order />} />
-          <Route path='login' element={<Login />} />
         </Route>
-        <Route path='/admin' element={<AdminProtected> <AdminNavbar /> <Outlet /> </AdminProtected>}>
+        {/* Admin sign-in only. Not linked from any public/customer page. */}
+        <Route path='/login' element={<Login />} />
+        <Route
+          path='/admin'
+          element={
+            <AdminProtected>
+              <AdminLayout />
+            </AdminProtected>
+          }
+        >
           <Route index element={<AdminDashboard />} />
           <Route path='dashboard' element={<AdminDashboard />} />
           <Route path='product' element={<AdminProduct />} />
           <Route path='users' element={<AdminUser />} />
           <Route path='orders' element={<AdminOrder />} />
-          {/* <Route path='login' element={<Login />} /> */}
+        </Route>
+        <Route path='/customer' element={<PublicLayout />}>
+          <Route index element={<CustomerDashboard />} />
+          <Route path='login' element={<CustomerLogin />} />
+          <Route path='verify-otp' element={<CustomerVerifyOtp />} />
+          <Route path='dashboard' element={<CustomerDashboard />} />
+          <Route path='orders' element={<CustomerOrders />} />
+          <Route path='orders/:orderId' element={<CustomerOrders />} />
+          <Route path='profile' element={<CustomerProfile />} />
         </Route>
         <Route path='*' element={<h1>Page Not Found</h1>} />
       </Routes>
     </BrowserRouter>
-  </>
+  );
 }
 
-export default App
+export default App;

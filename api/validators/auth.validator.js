@@ -73,6 +73,7 @@ const parseLogin = (body = {}) => {
 module.exports = {
     ValidationError,
     GENDERS,
+    parseEmail,
     parseRegister,
     parseLogin,
 }

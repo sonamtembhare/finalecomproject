@@ -47,6 +47,15 @@ const config = {
     CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
     CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
     CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+
+    // Outgoing mail (customer OTP delivery).
+    EMAIL: process.env.EMAIL?.trim(),
+    EMAIL_PASS: process.env.EMAIL_PASS,
+    SMTP_HOST: process.env.SMTP_HOST?.trim(),
+    SMTP_PORT: Number(process.env.SMTP_PORT) || 587,
+    SMTP_SECURE: process.env.SMTP_SECURE === "true",
+    SMTP_USER: process.env.SMTP_USER?.trim() || process.env.EMAIL?.trim(),
+    SMTP_PASS: process.env.SMTP_PASS || process.env.EMAIL_PASS,
 }
 
 // Fail fast on a missing or placeholder signing secret. A weak secret lets an
