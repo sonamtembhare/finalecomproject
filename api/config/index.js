@@ -12,6 +12,22 @@ const parseOrigins = (value) =>
 const FRONTEND_LIVE_URL = process.env.FRONTEND_LIVE_URL
 const FRONTEND_LOCAL_URL = process.env.FRONTEND_LOCAL_URL
 
+// Hosted Postgres integrations (Vercel/Neon) expose the connection string under
+// different names depending on how the database was attached to the project.
+// Accept the common aliases so production does not silently fall back to a
+// localhost connection when DATABASE_URL is not the provisioned variable.
+const DATABASE_URL = [
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.POSTGRES_URL_NON_POOLING,
+    process.env.NEON_DATABASE_URL,
+    process.env.DATABASE_URI,
+    process.env.DB_URL,
+]
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .find(Boolean)
+
 // Origins allowed to make credentialed cross-site requests. Explicit
 // allow-listing is preferred over a wildcard so a browser cannot call the API
 // with cookies from an unrelated site.
@@ -32,7 +48,7 @@ const config = {
     FRONTEND_URL: isProduction ? FRONTEND_LIVE_URL : FRONTEND_LOCAL_URL,
     CORS_ORIGINS: [...new Set(corsOrigins)],
 
-    DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_URL,
 
     // Admin bootstrap credentials (used by the seeder only).
     ADMIN_NAME: process.env.ADMIN_NAME,
