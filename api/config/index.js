@@ -28,6 +28,24 @@ const DATABASE_URL = [
     .map((value) => (typeof value === "string" ? value.trim() : ""))
     .find(Boolean)
 
+// Without a connection string `pg` silently falls back to localhost:5432, which
+// shows up as ECONNREFUSED 127.0.0.1:5432 on hosted platforms such as Vercel.
+if (!DATABASE_URL) {
+    throw new Error(
+        "DATABASE_URL is not configured. Set DATABASE_URL (or POSTGRES_URL / POSTGRES_PRISMA_URL / NEON_DATABASE_URL) in the environment. On Vercel, add it under Project Settings -> Environment Variables, then redeploy.",
+    )
+}
+
+let databaseProtocol
+try {
+    databaseProtocol = new URL(DATABASE_URL).protocol
+} catch {
+    throw new Error("DATABASE_URL must be a valid PostgreSQL connection URL.")
+}
+if (databaseProtocol !== "postgres:" && databaseProtocol !== "postgresql:") {
+    throw new Error("DATABASE_URL must use the postgres:// or postgresql:// protocol.")
+}
+
 // Origins allowed to make credentialed cross-site requests. Explicit
 // allow-listing is preferred over a wildcard so a browser cannot call the API
 // with cookies from an unrelated site.

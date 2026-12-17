@@ -48,9 +48,31 @@ npm install
 npx expo start
 ```
 
-The API reads `api/.env` (see `api/config/index.js`); the web app reads
-`web/.env`; the mobile app reads `mobile/.env` (copy `mobile/.env.example`).
-`.env` files are git-ignored.
+The API reads `api/.env` (see `api/config/index.js` and `api/.env.example`); the
+web app reads `web/.env`; the mobile app reads `mobile/.env` (copy
+`mobile/.env.example`). `.env` files are git-ignored and are **not** deployed.
+
+### Hosted API on Vercel
+
+Vercel does not read `api/.env` from git. Set the API variables in the Vercel
+project (`Project Settings -> Environment Variables`, for Production and
+Preview), at minimum:
+
+- `DATABASE_URL` — the hosted PostgreSQL (Neon) connection string, including
+  `?sslmode=require`. `POSTGRES_URL`, `POSTGRES_PRISMA_URL`,
+  `POSTGRES_URL_NON_POOLING`, and `NEON_DATABASE_URL` are accepted aliases.
+- `JWT_SECRET` — random string of at least 32 characters.
+- `FRONTEND_LIVE_URL` — deployed web origin, e.g.
+  `https://finalecomproject-web.vercel.app`.
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
+- `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (seeder only).
+- `EMAIL`, `EMAIL_PASS`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
+  `SMTP_PASS` (customer OTP mail).
+
+Environment variable changes only apply to new deployments, so redeploy after
+adding them (for example with `vercel --prod`). The API fails fast with a clear
+configuration error when `DATABASE_URL` is missing instead of falling back to
+`localhost:5432`.
 
 ## Documentation
 
