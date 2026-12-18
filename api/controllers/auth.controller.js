@@ -359,7 +359,12 @@ const customerLoginRequestOtp = async (req, res, next) => {
         await setCustomerOtp(db, row.id, otp, otpExpiry)
 
         // Send OTP to customer's registered email via Nodemailer
-        await sendOtpViaNodemailer(row.email, otp)
+        const sent = await sendOtpViaNodemailer(row.email, otp)
+        if (!sent && config.isProduction) {
+            return res.status(503).json({
+                message: "We could not send the verification email right now. Please try again in a moment.",
+            })
+        }
 
         // Return generic success response
         res.status(200).json({
@@ -638,7 +643,12 @@ const resendOtp = async (req, res, next) => {
         await setCustomerOtp(db, row.id, otp, otpExpiry)
 
         // Send new OTP via Nodemailer
-        await sendOtpViaNodemailer(row.email, otp)
+        const sent = await sendOtpViaNodemailer(row.email, otp)
+        if (!sent && config.isProduction) {
+            return res.status(503).json({
+                message: "We could not send the verification email right now. Please try again in a moment.",
+            })
+        }
 
         res.status(200).json({
             message: "If the email is registered, a new OTP has been sent to your registered email address.",
